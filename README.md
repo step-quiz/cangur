@@ -75,3 +75,12 @@ Models suportats (per ordre de precisió empírica testada):
 - `claude-opus-4-7`
 - `gemini-2.5-flash` / `claude-sonnet-4-6`
 - `gemini-2.5-flash-lite` / `claude-haiku-4-5`
+
+<!-- atribucio-centre:inici -->
+
+---
+
+Material desenvolupat per **David Arso Civil** per al Departament de Matemàtiques de l'INS Miquel Tarradell.
+Contingut sota CC BY-NC-SA 4.0, codi sota llicència MIT. Vegeu [`LLICENCIA.md`](LLICENCIA.md).
+
+<!-- atribucio-centre:final -->

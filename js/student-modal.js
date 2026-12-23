@@ -10,6 +10,7 @@
 import { Q } from './config.js';
 import {
   getStuMap, getStuModels, getStuNames, getStuOrder, setStuOrder,
+  getStuPages, setStuPages, setDetectedLevel, getPdfCurrentPage,
   getCurIdx, setCurIdx, setQIdx,
   setStuCompletePrompt,
   markUnsaved, markSaved,
@@ -135,6 +136,9 @@ export function confirmStudent() {
   if (!stuMap[code]) {
     stuMap[code] = Array(Q).fill(null);
     stuOrder.push(code);
+    // With sheets already matched to pages, the new student gets the one on screen.
+    const pages = getStuPages();
+    if (Object.keys(pages).length) pages[code] = getPdfCurrentPage();
   }
   stuModels[code] = pendingModel;
   stuNames[code]  = document.getElementById('d-name').value.trim();
@@ -166,6 +170,8 @@ export function clearAllData() {
   Object.keys(stuModels).forEach(k => delete stuModels[k]);
   Object.keys(stuNames).forEach(k => delete stuNames[k]);
   stuOrder.length = 0;
+  setStuPages({});
+  setDetectedLevel(null);
 
   setCurIdx(-1);
   setQIdx(0);

@@ -33,5 +33,10 @@ repositori, si n'hi ha més avall, manen sobre aquestes quan diuen una altra cos
 **Corrector Cangur.** Llegeix primer:
 
 - [`README.md`](README.md)
+- [`js/omr/README.md`](js/omr/README.md), si has de tocar la lectura òptica dels fulls (en anglès).
 
-No hi ha proves automàtiques: comprova els canvis obrint les pàgines al navegador.
+Proves automàtiques, només de la lectura òptica: `node --test proves/omr/logica.test.mjs` i
+`cd proves/omr && python3 avalua.py`. La resta, comprova-la obrint les pàgines al navegador.
+
+Si toques `js/omr/lector.c` o `js/omr/pesos.h`, cal tornar a generar `js/omr/lector.wasm`
+(`sh js/omr/build.sh`) i incloure'l al mateix commit: el web no té cap pas de compilació.

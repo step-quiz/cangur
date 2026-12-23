@@ -10,9 +10,10 @@
 //   importRespostes(input): restores a session saved by exportRespostes()
 // ═══════════════════════════════════════════════════════════════════════
 
-import { Q } from './config.js';
+import { Q, LEVELS } from './config.js';
 import {
   getStuMap, getStuModels, getStuNames, getStuOrder, getLastResults,
+  getStuPages, setStuPages, getDetectedLevel, setDetectedLevel,
   setStuMap, setStuModels, setStuNames, setStuOrder,
   setCurIdx, setQIdx, markSaved,
 } from './state.js';
@@ -46,6 +47,13 @@ export async function exportRespostes() {
   wsMeta.addRow(['Q',       Q]);
   wsMeta.addRow(['LABELS',  Array.from({ length: Q }, (_, i) => `P${i + 1}`).join(',')]);
   wsMeta.addRow(['TYPES',   Array(Q).fill('abcde').join(',')]);
+  // Nivell i pàgina de cada alumne, si els ha llegit el lector òptic
+  const level = getDetectedLevel();
+  const pages = getStuPages();
+  if (level) wsMeta.addRow(['LEVEL', level]);
+  if (Object.keys(pages).length) {
+    wsMeta.addRow(['PAGES', stuOrder.map(code => pages[code] || '').join(',')]);
+  }
 
   // ── Full de respostes visible ──
   const ws = wb.addWorksheet('Respostes');
@@ -80,7 +88,7 @@ export async function exportRespostes() {
     });
   });
 
-  await downloadWorkbook(wb, 'respostes.xlsx');
+  await downloadWorkbook(wb, level ? `respostes_${level}.xlsx` : 'respostes.xlsx');
   markSaved();
 }
 
@@ -159,7 +167,7 @@ export async function importRespostes(input) {
         const raw = String(row.getCell(parseInt(colNum)).value ?? '').trim().toUpperCase();
         if (!raw) return;
         if (raw === '—' || raw === '-') { answers[qi] = '_'; return; }
-        if (['A', 'B', 'C', 'D', 'E', '_'].includes(raw)) { answers[qi] = raw; return; }
+        if (['A', 'B', 'C', 'D', 'E', '_', '?'].includes(raw)) { answers[qi] = raw; return; }
         // Qualsevol altre valor es tracta com sense resposta
       });
       newStuMap[code] = answers;
@@ -168,6 +176,17 @@ export async function importRespostes(input) {
     if (!newStuOrder.length) {
       alert('No s\'ha trobat cap alumne al fitxer.');
       return;
+    }
+
+    // ── Nivell i pàgines (només si el fitxer ve d'una lectura òptica) ──
+    const meta = {};
+    wb2.getWorksheet('_meta')?.eachRow(row => {
+      meta[row.getCell(1).value] = String(row.getCell(2).value ?? '');
+    });
+    const pageList = (meta.PAGES || '').split(',').map(Number);
+    const newStuPages = {};
+    if (pageList.length === newStuOrder.length) {
+      newStuOrder.forEach((code, i) => { if (pageList[i]) newStuPages[code] = pageList[i]; });
     }
 
     // ── Confirmar si hi ha dades actuals ──
@@ -184,6 +203,8 @@ export async function importRespostes(input) {
     setStuNames(newStuNames);
     setStuModels(newStuModels);
     setStuOrder(newStuOrder);
+    setStuPages(newStuPages);
+    setDetectedLevel(LEVELS.includes(meta.LEVEL) ? meta.LEVEL : null);
     setCurIdx(0);
     const firstUnanswered = newStuMap[newStuOrder[0]].findIndex(v => v === null);
     setQIdx(firstUnanswered === -1 ? Q : firstUnanswered);

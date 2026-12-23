@@ -11,7 +11,7 @@
 import { Q, LEVELS, COL_RULES } from './config.js';
 import {
   getStuMap, getStuModels, getStuNames, getStuOrder,
-  getAnswerKey, getSelectedLevel, setSelectedLevel,
+  getAnswerKey, getSelectedLevel, setSelectedLevel, getDetectedLevel,
   getLastResults, setLastResults,
 } from './state.js';
 import { esc, fmt } from './utils.js';
@@ -45,7 +45,9 @@ export function scoreStudent(answers, key) {
 // ─── Correct modal: level selector + Correct button ──────────────────
 
 export function openCorrect() {
-  setSelectedLevel(null);
+  // The level read from the sheets, if there is a key for it.
+  const level = getDetectedLevel();
+  setSelectedLevel(getAnswerKey()?.[level] ? level : null);
   buildLevelBtns();
   document.getElementById('correct-overlay').classList.remove('off');
 }
@@ -84,15 +86,43 @@ function updateCorrectInfo() {
   const answerKey = getAnswerKey();
   const stuCount  = getStuOrder().length;
 
+  const read      = getDetectedLevel();
+
   if (!sel || !answerKey || !answerKey[sel]) {
-    el.textContent = 'Selecciona un nivell per continuar';
+    el.textContent = read
+      ? `Els fulls són de ${read}, i la clau carregada no té aquest nivell`
+      : 'Selecciona un nivell per continuar';
     btn.disabled = true;
     return;
   }
   const models = Object.keys(answerKey[sel]);
   el.textContent = `Nivell ${sel} · Models disponibles: ${models.join(', ')}` +
                    ` · ${stuCount} alumne${stuCount !== 1 ? 's' : ''} introduïts`;
+  for (const w of correctionWarnings(sel, models, read)) {
+    const line = document.createElement('div');
+    line.className = 'correct-warn';
+    line.textContent = `⚠ ${w}`;
+    el.appendChild(line);
+  }
   btn.disabled = stuCount === 0;
+}
+
+// What would make the scores wrong without anyone noticing.
+function correctionWarnings(sel, models, read) {
+  const out = [];
+  const stuMap    = getStuMap();
+  const stuModels = getStuModels();
+  const stuOrder  = getStuOrder();
+  if (read && read !== sel) out.push(`Els fulls llegits són de ${read}, no de ${sel}.`);
+  for (const m of ['A', 'B']) {
+    const n = stuOrder.filter(c => stuModels[c] === m).length;
+    if (n && !models.includes(m)) {
+      out.push(`La clau no té el model ${m}, i ${n === 1 ? 'hi ha 1 alumne que el fa' : `hi ha ${n} alumnes que el fan`}: es corregirien amb l'altre model.`);
+    }
+  }
+  const pending = stuOrder.reduce((s, c) => s + stuMap[c].filter(v => v === null).length, 0);
+  if (pending) out.push(`${pending === 1 ? 'Falta 1 resposta' : `Falten ${pending} respostes`} per entrar: comptarien en blanc.`);
+  return out;
 }
 
 // ─── Run correction & open results modal ─────────────────────────────

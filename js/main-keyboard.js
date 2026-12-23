@@ -18,16 +18,8 @@ import { hideCompletePrompt, showCompletePrompt } from './student-modal.js';
 export function initMainKeyboard() {
   document.addEventListener('keydown', e => {
     // ── Bail out when any modal is on screen ──
-    const anyModalOpen =
-      !document.getElementById('stu-overlay').classList.contains('off')         ||
-      !document.getElementById('cfg-overlay').classList.contains('off')         ||
-      !document.getElementById('pdf-prompt-overlay').classList.contains('off')  ||
-      !document.getElementById('correct-overlay').classList.contains('off')     ||
-      !document.getElementById('results-overlay').classList.contains('off')     ||
-      !document.getElementById('sheet-overlay').classList.contains('off')       ||
-      !document.getElementById('ai-rec-overlay').classList.contains('off');
-
-    if (anyModalOpen) return;
+    // (every modal is an .overlay: a new one is covered without touching this)
+    if (document.querySelector('.overlay:not(.off)')) return;
     if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
 
     // ── Completion prompt: any key advances; ESC stays editing ──

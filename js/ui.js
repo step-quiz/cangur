@@ -7,6 +7,8 @@ import { isUnsaved } from './state.js';
 
 let _closeSettings = () => {};
 export function setCloseSettingsFn(fn) { _closeSettings = fn; }
+let _closeOmr = () => {};
+export function setCloseOmrFn(fn) { _closeOmr = fn; }
 
 // ─── Toast ──
 let _toastTimer = null;
@@ -56,6 +58,7 @@ export function initUiListeners() {
 
     // Order matters: close the one most likely to be on top first.
     const overlayChain = [
+      'omr-overlay',
       'ai-rec-overlay',
       'sheet-overlay',
       'results-overlay',
@@ -68,6 +71,7 @@ export function initUiListeners() {
       if (el && !el.classList.contains('off')) {
         e.preventDefault();
         if (id === 'cfg-overlay') _closeSettings();
+        else if (id === 'omr-overlay') _closeOmr();
         else el.classList.add('off');
         return;
       }

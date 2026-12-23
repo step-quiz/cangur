@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="styles/animations.css">
 <link rel="stylesheet" href="styles/layout.css">
 <link rel="stylesheet" href="styles/components.css">
+<link rel="stylesheet" href="styles/omr.css">
 </head>
 <body>
 
@@ -27,7 +28,8 @@
     <div class="dropdown" id="dd-accions">
       <button class="dd-trigger" id="dd-accions-trigger">Accions ▾</button>
       <div class="dd-menu">
-        <button class="dd-item" id="dd-ai-recognizer">🤖&nbsp; Reconeixement de respostes OMR</button>
+        <button class="dd-item" id="dd-omr">🔎&nbsp; Lectura òptica dels fulls escanejats</button>
+        <button class="dd-item" id="dd-ai-recognizer">🤖&nbsp; Reconeixement amb IA (cal clau d'API)</button>
         <div class="dd-sep"></div>
         <button class="dd-item" id="dd-import-xlsx">📂&nbsp; Carregar respostes d'alumnes</button>
         <button class="dd-item" id="dd-export-xlsx" disabled>💾&nbsp; Desar respostes d'alumnes</button>
@@ -72,7 +74,8 @@
 
 <!-- Hidden file inputs -->
 <input type="file" id="key-file"          accept=".xlsx" style="display:none">
-<input type="file" id="pdf-file"          accept=".pdf"  style="display:none">
+<input type="file" id="pdf-file"          accept=".pdf,.jpg,.jpeg,.png,.webp" multiple style="display:none">
+<input type="file" id="omr-files"         accept=".pdf,.jpg,.jpeg,.png,.webp" multiple style="display:none">
 <input type="file" id="ai-rec-pdf-file"   accept=".pdf"  style="display:none">
 <input type="file" id="xlsx-import-file"  accept=".xlsx" style="display:none">
 
@@ -103,16 +106,20 @@
 <div class="overlay off" id="pdf-prompt-overlay">
   <div class="modal pdf-prompt-modal">
     <div class="m-title">📄 Respostes escanejades</div>
-    <div style="font-size:.65rem;color:var(--text);text-align:center;line-height:1.6;max-width:280px">
-      Carrega el PDF amb les respostes dels alumnes<br>
-      per veure-les al costat de la graella.
+    <button class="btn pri omr-gran" id="btn-omr-from-prompt">🔎 Llegir-les automàticament</button>
+    <div style="font-size:.6rem;color:var(--muted);text-align:center;line-height:1.5;max-width:300px">
+      Nivell, codi, model i les 30 respostes, sense que els fulls surtin d'aquest navegador.
+    </div>
+    <div style="width:100%;height:1px;background:var(--border)"></div>
+    <div style="font-size:.65rem;color:var(--text);text-align:center;line-height:1.6;max-width:300px">
+      O entra-les a mà, amb el PDF al costat de la graella si el carregues.
     </div>
     <div style="font-size:.54rem;color:var(--muted);text-align:center;line-height:1.5;max-width:260px">
       L'ordre de les pàgines ha de coincidir amb l'ordre<br>d'entrada dels alumnes.
     </div>
     <div style="display:flex;gap:8px;margin-top:4px">
       <button class="btn" id="btn-skip-pdf">Sense PDF</button>
-      <button class="btn pri" id="btn-load-pdf-from-prompt">📄 Carregar PDF</button>
+      <button class="btn" id="btn-load-pdf-from-prompt">📄 Carregar PDF</button>
     </div>
   </div>
 </div>
@@ -267,6 +274,75 @@
       </div>
     </div>
 
+  </div>
+</div>
+
+<!-- ═══ MODAL: Lectura òptica (js/omr-ui.js) ═══ -->
+<div class="overlay off" id="omr-overlay">
+  <div class="omr-box" id="omr-box" role="dialog" aria-modal="true" aria-labelledby="omr-titol">
+    <div class="omr-cap">
+      <div class="m-title" id="omr-titol">🔎 Lectura òptica dels fulls</div>
+      <button class="btn" id="omr-btn-close">Tancar</button>
+    </div>
+
+    <!-- 1 · triar els fitxers -->
+    <section id="omr-tria">
+      <button class="omr-fitxers" id="omr-btn-tria">
+        <b>📄 Triar els fulls escanejats</b>
+        <span>PDF, JPG o PNG. En pots triar uns quants alhora, o arrossegar-los aquí.</span>
+      </button>
+      <p class="omr-error" id="omr-error" role="alert"></p>
+      <ul class="omr-consells">
+        <li>Escaneja'ls en <b>escala de grisos</b>, no en blanc i negre, a 200 ppp o més.</li>
+        <li>L'ordre no importa i pots barrejar nivells: el nivell, el codi i el model es llegeixen del full.</li>
+        <li>Tot passa en aquest navegador. Els fulls no s'envien enlloc.</li>
+      </ul>
+      <div class="omr-lloc-llista">
+        <details id="omr-llista-bloc">
+          <summary>Llista d'alumnes (opcional)</summary>
+          <p>
+            Enganxa-hi la llista des del full de càlcul: codi, nom i cognoms. Si hi ha més d'un nivell,
+            escriu-ne el nom a sobre de cada llista (1r ESO, 2n BAT…). Serveix per posar els noms i per
+            avisar dels codis que no hi són.
+          </p>
+          <textarea id="omr-llista" rows="6" spellcheck="false" aria-label="Llista d'alumnes"></textarea>
+          <p id="omr-llista-info" role="status"></p>
+        </details>
+      </div>
+    </section>
+
+    <!-- 2 · lectura en marxa -->
+    <section id="omr-llegint" hidden>
+      <div class="omr-progres"><div id="omr-barra"></div></div>
+      <p id="omr-estat" role="status"></p>
+      <button class="btn" id="omr-btn-anulla">Anul·lar la lectura</button>
+    </section>
+
+    <!-- 3 · resum -->
+    <section id="omr-resum" hidden>
+      <h2 id="omr-resum-titol"></h2>
+      <p id="omr-resum-sub"></p>
+      <button class="btn pri omr-gran" id="omr-btn-revisa"></button>
+      <div id="omr-nivells"></div>
+      <ul id="omr-avisos"></ul>
+      <div class="omr-lloc-llista"></div>
+      <button class="btn" id="omr-btn-nova">Llegir uns altres fulls</button>
+    </section>
+
+    <!-- 4 · revisió dels dubtes -->
+    <section id="omr-revisa" hidden>
+      <div class="omr-cap">
+        <button class="btn" id="omr-btn-surt">Resum</button>
+        <b id="omr-compta"></b>
+        <span id="omr-quin"></span>
+        <button class="btn" id="omr-btn-enrere" title="Dubte anterior (←)" aria-label="Dubte anterior">←</button>
+        <button class="btn" id="omr-btn-endavant" title="Deixar-lo i passar al següent (→)" aria-label="Dubte següent">→</button>
+      </div>
+      <div class="omr-dos">
+        <div class="omr-plana"><canvas id="omr-plana" role="img" aria-label="Full sencer"></canvas></div>
+        <div id="omr-dubte"></div>
+      </div>
+    </section>
   </div>
 </div>
 

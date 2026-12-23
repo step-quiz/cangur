@@ -1,0 +1,116 @@
+/* ═══════════════════════════════════════════════════════════════════════
+   omr.css — Lectura òptica dels fulls (js/omr-ui.js).
+   ═══════════════════════════════════════════════════════════════════════ */
+
+.omr-box {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  padding: 16px 22px 20px; width: min(620px, 96vw); max-height: 94vh; overflow-y: auto;
+  box-shadow: 0 8px 32px rgba(0,0,0,.2); font-size: .74rem; line-height: 1.55;
+}
+.omr-box[data-pas="revisa"] {
+  width: min(1240px, 98vw); height: 95vh; max-height: none;
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.omr-box[data-pas="revisa"] > .omr-cap { display: none; }  /* la revisió porta la seva capçalera */
+.omr-box [hidden] { display: none !important; }
+.omr-box section { display: flex; flex-direction: column; gap: 14px; }
+.omr-box .btn { font-size: .7rem; padding: 6px 13px; }
+.omr-box h2 { font-size: 1.15rem; color: var(--accent); line-height: 1.2; }
+.omr-box h3 { font-size: 1.05rem; line-height: 1.2; }
+.omr-cap { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.omr-cap .m-title { flex: 1; font-size: .68rem; }
+.btn.omr-gran { font-size: .82rem; padding: 11px 20px; border-radius: 7px; }
+.omr-error { color: #b3261e; font-weight: 600; }
+.omr-error:empty { display: none; }
+
+/* ── 1 · Triar els fitxers ── */
+.omr-fitxers {
+  font-family: inherit; cursor: pointer; color: var(--text); background: var(--f-bg);
+  border: 2px dashed var(--f-brd); border-radius: 10px; padding: 26px 18px;
+  display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center;
+}
+.omr-fitxers b { font-size: .95rem; color: var(--accent); }
+.omr-fitxers span { font-size: .68rem; color: var(--muted); }
+.omr-fitxers:hover, .sobre .omr-fitxers { border-color: var(--accent); }
+.omr-consells { padding-left: 18px; color: var(--muted); display: grid; gap: 4px; }
+.omr-consells b { color: var(--text); }
+#omr-llista-bloc { border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px; }
+#omr-llista-bloc summary { cursor: pointer; font-weight: 700; }
+#omr-llista-bloc p { color: var(--muted); margin-top: 8px; }
+#omr-llista-bloc p:empty { display: none; }
+#omr-llista {
+  width: 100%; margin-top: 8px; padding: 8px 10px; resize: vertical;
+  font: inherit; font-size: .68rem; color: var(--text); background: var(--bg);
+  border: 1.5px solid var(--border); border-radius: 6px;
+}
+#omr-llista:focus { outline: none; border-color: var(--accent); }
+
+/* ── 2 · Lectura en marxa ── */
+#omr-llegint { padding: 24px 0 4px; align-items: center; text-align: center; }
+.omr-progres { width: 100%; height: 8px; border-radius: 6px; overflow: hidden; background: var(--border); }
+#omr-barra { height: 100%; width: 0; background: var(--acc-hi); transition: width .25s; }
+
+/* ── 3 · Resum ── */
+#omr-resum .omr-gran, #omr-btn-nova { align-self: flex-start; }
+.omr-nivell {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+  padding: 10px 2px; border-top: 1px solid var(--border);
+}
+#omr-nivells .omr-nivell:last-child { border-bottom: 1px solid var(--border); }
+.omr-nivell > b { font-size: .9rem; color: var(--accent); min-width: 3.2em; }
+.omr-nivell > span:first-of-type { flex: 1 1 14em; }
+.omr-nivell em { display: block; font-style: normal; font-weight: 700; color: #8a5a00; }
+.omr-fet { color: #2a6030; font-weight: 700; }
+.omr-tria-nivell { display: flex; flex-wrap: wrap; gap: 6px; }
+#omr-avisos { padding-left: 18px; display: grid; gap: 5px; }
+
+/* ── 4 · Revisió ── */
+#omr-revisa { flex: 1; min-height: 0; gap: 0; }
+#omr-compta { font-size: .85rem; color: var(--accent); white-space: nowrap; }
+#omr-quin { flex: 1; color: var(--muted); }
+.omr-dos { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.omr-plana { overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.omr-plana canvas { display: block; width: 100%; height: auto; }
+#omr-dubte { overflow-y: auto; display: flex; flex-direction: column; gap: 11px; padding: 0 4px 2px 0; }
+#omr-dubte > * { flex-shrink: 0; }
+.omr-retall { width: 100%; max-width: 560px; height: auto; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.omr-retall.id { max-width: min(400px, 60vh); }
+.omr-valors { display: flex; flex-wrap: wrap; gap: 8px; }
+.omr-valor {
+  font-family: inherit; cursor: pointer; color: var(--text); background: var(--panel);
+  border: 2px solid var(--border); border-radius: 8px; padding: 9px 14px; min-width: 58px;
+  display: flex; align-items: center; justify-content: center; gap: 9px;
+}
+.omr-valor b { font-size: .95rem; }
+.omr-valor kbd, .omr-ajuda kbd { font-size: .66rem; padding: 0 5px; }
+.omr-valor:hover { border-color: var(--accent); background: var(--f-bg); }
+.omr-valor.actual { border-color: var(--acc-hi); background: var(--f-bg); }
+.omr-trenta { display: grid; grid-auto-flow: column; grid-template-rows: repeat(10, auto); grid-auto-columns: minmax(0, 1fr); gap: 2px 14px; max-width: 420px; }
+.omr-trenta span { display: flex; justify-content: space-between; padding: 2px 9px; border-radius: 4px; background: var(--f-bg); color: var(--muted); }
+.omr-trenta b { color: var(--text); }
+.omr-trenta .mal { background: #fff8e5; box-shadow: inset 3px 0 #e0a100; }
+.omr-ajuda { color: var(--muted); }
+.omr-ajuda b { color: var(--text); }
+.omr-problemes { padding-left: 18px; font-weight: 700; color: #8a5a00; }
+.omr-problemes:empty { display: none; }
+.omr-camp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 5px 8px; border-left: 4px solid transparent; }
+.omr-camp > span:first-child { width: 4.4em; color: var(--muted); }
+.omr-camp.mal { border-left-color: #e0a100; background: #fff8e5; }
+.omr-codi { width: 4.6em; font-size: 1.05rem; font-weight: 700; text-align: center; letter-spacing: .12em; }
+.omr-peu { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; }
+#omr-id-error { font-size: .7rem; }
+#omr-id-error:empty { display: none; }
+
+@media (max-width: 760px) {
+  .omr-box { padding: 12px 12px 16px; }
+  .omr-dos { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 34vh) minmax(0, 1fr); }
+  .omr-valors:first-of-type { display: grid; grid-template-columns: repeat(5, 1fr); }
+  .omr-valor { min-width: 0; padding: 11px 12px; }
+  .omr-valor kbd, .omr-ajuda { display: none; }  /* sense teclat, l'opció ressaltada és la que ha llegit */
+}
+
+/* ── Avisos de la finestra de corregir ── */
+.correct-warn { margin-top: 6px; color: #8a5a00; font-weight: 700; }
+
+/* Els missatges de la lectura òptica poden ser llargs: que no surtin de la pantalla */
+#toast { white-space: normal; max-width: min(92vw, 60em); width: max-content; text-align: center; }

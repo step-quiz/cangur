@@ -1,7 +1,14 @@
 // ═══════════════════════════════════════════════════════════════════════
-// js/pdf-viewer.js — PDF viewer wrapper around pdf.js (loaded as a
-// global from CDN). Runtime state is kept in state.js so it can be
-// accessed from navigation/student-modal without circular imports.
+// js/pdf-viewer.js — Viewer of the scanned sheets, on top of pdf.js
+// (loaded as a global from CDN). Runtime state is kept in state.js so it
+// can be accessed from navigation/student-modal without circular imports.
+//
+// The document is whatever obreFitxers() (js/omr/pagines.js) returns: one
+// or more PDFs or images behind the subset of the pdf.js API used here.
+//
+// Which page belongs to a student: the one in stuPages if the optical
+// reader (or a saved .xlsx) filled it in; otherwise, the page with the
+// same position as the student in stuOrder.
 // ═══════════════════════════════════════════════════════════════════════
 
 import {
@@ -10,8 +17,9 @@ import {
   getPdfCurrentPage, setPdfCurrentPage,
   getPdfRenderTask, setPdfRenderTask,
   getPdfResizeTimer, setPdfResizeTimer,
-  getCurIdx, getStuOrder,
+  getCurIdx, getStuOrder, getStuPages, setStuPages,
 } from './state.js';
+import { obreFitxers } from './omr/pagines.js';
 
 const pdfjsLib = window.pdfjsLib;
 
@@ -33,33 +41,50 @@ export function skipPdf() {
 }
 
 export async function loadPdfFile(input) {
-  const file = input.files[0];
-  if (!file) return;
+  const files = [...input.files];
+  if (!files.length) return;
   input.value = '';
   try {
-    const buf = await file.arrayBuffer();
-    const doc = await pdfjsLib.getDocument({ data: buf }).promise;
-    setPdfDoc(doc);
-    setPdfTotalPages(doc.numPages);
-    document.body.classList.add('has-pdf');
-    document.getElementById('pdf-bar-name').textContent = file.name;
-    document.getElementById('pdf-prompt-overlay').classList.add('off');
-
-    const curIdx = getCurIdx();
-    const stuOrder = getStuOrder();
-    const initialPage = curIdx >= 0
-      ? Math.min(curIdx + 1, getPdfTotalPages())
-      : Math.min(stuOrder.length + 1, getPdfTotalPages());
-    await renderPdfPage(initialPage);
+    const doc = await obreFitxers(files);
+    // Page numbers restored from a saved .xlsx are only good for the same scan.
+    if (Math.max(0, ...Object.values(getStuPages())) > doc.numPages) setStuPages({});
+    await openDocument(doc, doc.nom);
 
     // If no student exists yet and the new-student modal isn't showing,
     // open it now so the user has somewhere to type the first code.
     const stuOpen = !document.getElementById('stu-overlay').classList.contains('off');
-    if (!stuOpen && curIdx < 0) _openModal();
+    if (!stuOpen && getCurIdx() < 0) _openModal();
   } catch (err) {
-    alert('Error carregant el PDF: ' + err.message);
+    alert('Error carregant els fulls: ' + err.message);
   }
 }
+
+/** Shows a document next to the grid, at the page of the active student. */
+export async function openDocument(doc, name) {
+  setPdfDoc(doc);
+  setPdfTotalPages(doc.numPages);
+  setPdfCurrentPage(0);
+  document.body.classList.add('has-pdf');
+  document.getElementById('pdf-bar-name').textContent = name;
+  document.getElementById('pdf-prompt-overlay').classList.add('off');
+  await renderPdfPage(getCurIdx() >= 0 ? pageOfCurrent() : nextFreePage());
+}
+
+function pageOfCurrent() {
+  const code = getStuOrder()[getCurIdx()];
+  return Math.min(getStuPages()[code] || getCurIdx() + 1, getPdfTotalPages());
+}
+
+/** Page of the *next* (about-to-be-created) student. */
+function nextFreePage() {
+  const total = getPdfTotalPages();
+  const used  = new Set(Object.values(getStuPages()));
+  if (!used.size) return Math.min(getStuOrder().length + 1, total);
+  for (let p = 1; p <= total; p++) if (!used.has(p)) return p;
+  return total;
+}
+
+let _request = 0;  // the last page asked for wins, however long each one takes
 
 export async function renderPdfPage(pageNum) {
   const pdfDoc = getPdfDoc();
@@ -69,9 +94,11 @@ export async function renderPdfPage(pageNum) {
   // Cancel any in-flight render to avoid race conditions.
   const prev = getPdfRenderTask();
   if (prev) { try { prev.cancel(); } catch (_) {} setPdfRenderTask(null); }
+  const request = ++_request;
 
   try {
     const page   = await pdfDoc.getPage(pageNum);
+    if (request !== _request) return;
     const canvas = document.getElementById('pdf-canvas');
     const ctx    = canvas.getContext('2d');
     const pane   = document.getElementById('pdf-pane');
@@ -105,14 +132,14 @@ export async function renderPdfPage(pageNum) {
 /** Sync the PDF pane to the page corresponding to the active student. */
 export function syncPdfToCurrent() {
   if (!getPdfDoc() || getCurIdx() < 0) return;
-  const target = Math.min(getCurIdx() + 1, getPdfTotalPages());
+  const target = pageOfCurrent();
   if (target !== getPdfCurrentPage()) renderPdfPage(target);
 }
 
 /** Sync to the page that the *next* (about-to-be-created) student would correspond to. */
 export function syncPdfToNextSlot() {
   if (!getPdfDoc()) return;
-  const target = Math.min(getStuOrder().length + 1, getPdfTotalPages());
+  const target = nextFreePage();
   if (target !== getPdfCurrentPage()) renderPdfPage(target);
 }
 

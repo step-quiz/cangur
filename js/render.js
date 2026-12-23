@@ -68,4 +68,7 @@ export function render() {
     code ? `Alumne ${code} ${modelStr}  ·  ${filled}/${Q}` : '—';
 
   document.getElementById('prog').style.width = answers ? `${(filled / Q) * 100}%` : '0%';
+
+  // Saving makes sense as soon as there is a student.
+  document.getElementById('dd-export-xlsx').disabled = stuOrder.length === 0;
 }

@@ -27,6 +27,7 @@ import { Q } from './config.js';
 import {
   getStuOrder,
   setStuMap, setStuModels, setStuNames, setStuOrder,
+  setStuPages, setDetectedLevel,
   setCurIdx, setQIdx,
   markSaved,
 } from './state.js';
@@ -554,6 +555,8 @@ function _loadResultsIntoApp(results) {
   setStuModels(newStuModels);
   setStuNames(newStuNames);
   setStuOrder(newStuOrder);
+  setStuPages({});
+  setDetectedLevel(null);
   setCurIdx(0);
   const firstPending = newStuMap[newStuOrder[0]].findIndex(v => v === null);
   setQIdx(firstPending === -1 ? Q : firstPending);

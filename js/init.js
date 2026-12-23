@@ -34,16 +34,18 @@ import {
 import { openCorrect, doCorrect } from './scoring.js';
 import { exportRespostes, dlResultsXLSX, importRespostes } from './export.js';
 import {
-  initUiListeners, toggleDropdown, closeDropdowns, setCloseSettingsFn,
+  initUiListeners, toggleDropdown, closeDropdowns, setCloseSettingsFn, setCloseOmrFn,
 } from './ui.js';
 import { initMainKeyboard } from './main-keyboard.js';
 import {
   openAiRecognizer, startAiRecognition, processAiPdf,
 } from './ai-recognizer.js';
+import { openOmr, closeOmr, initOmrListeners } from './omr-ui.js';
 
 // ─── 1. Setter-injection callbacks ────────────────────────────────────
 setOpenModalFn(openModal);
 setCloseSettingsFn(closeSettings);
+setCloseOmrFn(closeOmr);
 setOnKeyCfgChanged(buildKbdRef);  // settings save → refresh keyboard reference
 
 // ─── 2. Initial setup ─────────────────────────────────────────────────
@@ -61,6 +63,7 @@ initUiListeners();
 initMainKeyboard();
 initKeyEditorListeners();
 initKeyEditorKeyboard();
+initOmrListeners();
 
 // ─── 4. DOM event handlers ────────────────────────────────────────────
 function on(id, evt, fn) {
@@ -82,6 +85,7 @@ on('dd-key-loader',    'click', () => { closeDropdowns(); document.getElementByI
 on('dd-key-editor',    'click', () => { closeDropdowns(); openKeyEditor(); });
 on('dd-export-key',    'click', () => { closeDropdowns(); exportKeyXlsx(); });
 on('btn-correct',      'click', () => { closeDropdowns(); openCorrect(); });
+on('dd-omr',           'click', () => { closeDropdowns(); openOmr(); });
 on('dd-ai-recognizer', 'click', () => { closeDropdowns(); openAiRecognizer(); });
 on('dd-export-xlsx',   'click', () => { closeDropdowns(); exportRespostes(); });
 on('dd-import-xlsx',  'click', () => { closeDropdowns(); document.getElementById('xlsx-import-file').click(); });
@@ -98,6 +102,7 @@ on('ai-rec-pdf-file',   'change', e => processAiPdf(e.target));
 on('xlsx-import-file',  'change', e => importRespostes(e.target));
 
 // Initial PDF prompt
+on('btn-omr-from-prompt', 'click', openOmr);
 on('btn-skip-pdf',  'click', skipPdf);
 on('btn-load-pdf-from-prompt', 'click', () => document.getElementById('pdf-file').click());
 

@@ -17,7 +17,8 @@
 
 import { Q, LEVELS } from '../config.js';
 
-const ESBORRAT = 128; // com a cangur.js
+const ESBORRAT = 128; // com a marques.js
+const LLEU = 512;
 
 /** Bits de «motiu», de més a menys important, amb el text que s'ensenya. */
 const MOTIUS = [
@@ -25,14 +26,14 @@ const MOTIUS = [
   [2, 'Hi ha una casella anul·lada i cap resposta nova.'],
   [8, 'La marca és molt fluixa.'],
   [32, 'Hi ha una casella que no és clara.'],
-  [64, 'La marca no té forma de X.'],
+  [64, 'Només s’hi veu una ratlla, no una creu.'],
   [16, 'Hi ha tinta en una casella que no compta.'],
   [ESBORRAT, 'L’escaneig és en blanc i negre pur i s’hi han perdut traços: mira el paper.'],
   [1, 'El lector no n’està prou segur.'],
 ];
 /** Els dos motius més importants. Que el lector no n'estigui segur només es diu si no n'hi ha cap altre. */
 export const textMotiu = (m) =>
-  MOTIUS.filter(([bit]) => (m === 1 ? 1 : m & ~1) & bit)
+  MOTIUS.filter(([bit]) => ((m & ~LLEU) === 1 ? 1 : m & ~1) & bit)
     .slice(0, 2)
     .map(([, text]) => text)
     .join(' ');
@@ -51,6 +52,8 @@ export function creaFull(pag, nom, r) {
     bit1: llegit && r.bit1,
     esborrat: llegit && r.motius.every((m) => m & ESBORRAT),
     noCreus: (llegit && r.noCreus) || 0,
+    plenes: (llegit && r.plenes) || 0,
+    rodones: (llegit && r.rodones) || 0,
     nivell: llegit ? r.nivell : null,
     codi: llegit ? r.codi : null,
     model,
@@ -150,10 +153,10 @@ export function problemes(f, ctx) {
   return P;
 }
 
-const pendent = (f, q) => f.motius[q] !== 0 && !f.vist.has(q);
+const pendent = (f, q) => f.motius[q] !== 0 && !(f.motius[q] & LLEU) && !f.vist.has(q);
 const perComparar = (f) => f.esborrat && !f.vist.has('paper');
 
-/** Tot el que ha de mirar algú, per ordre de pàgina: { f, tipus: 'pagina' | 'id' | 'paper' | 'resposta', q }. */
+/** Els dubtes importants, per ordre de pàgina: { f, tipus: 'pagina' | 'id' | 'paper' | 'resposta', q }. */
 export function dubtes(fulls, ctx) {
   const D = [];
   for (const f of fulls) {
@@ -164,6 +167,15 @@ export function dubtes(fulls, ctx) {
     else f.motius.forEach((_, q) => pendent(f, q) && D.push({ f, tipus: 'resposta', q }));
   }
   return D;
+}
+
+/** Els que només es miren si el professor vol: segurament s'han llegit bé, i si no els mira es donen per bons. */
+export function dubtesLleus(fulls) {
+  const sensePaper = fulls.filter((f) => compta(f) && !perComparar(f));
+  const queden = (f, q) => f.motius[q] & LLEU && !f.vist.has(q);
+  return sensePaper.flatMap((f) =>
+    f.motius.flatMap((_, q) => (queden(f, q) ? [{ f, tipus: 'resposta', q }] : [])),
+  );
 }
 
 /** Un resum per nivell, en l'ordre de sempre; els fulls sense nivell, al final. */
@@ -201,7 +213,7 @@ function serieSeguida(codis) {
   return out;
 }
 
-/** Les dades d'un nivell tal com les vol js/state.js. Les respostes que ningú no ha confirmat hi van pendents (null). */
+/** Les dades d'un nivell tal com les vol js/state.js. Els dubtes importants que ningú no ha confirmat hi van pendents (null). */
 export function perCarregar(g, ctx) {
   const d = { order: [], map: {}, models: {}, names: {}, pages: {}, pendents: 0 };
   for (const f of g.fulls) {

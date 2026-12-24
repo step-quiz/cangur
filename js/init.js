@@ -40,7 +40,7 @@ import { initMainKeyboard } from './main-keyboard.js';
 import {
   openAiRecognizer, startAiRecognition, processAiPdf,
 } from './ai-recognizer.js';
-import { openOmr, closeOmr, initOmrListeners } from './omr-ui.js';
+import { openOmr, openSimulador, closeOmr, initOmrListeners } from './omr-ui.js';
 
 // ─── 1. Setter-injection callbacks ────────────────────────────────────
 setOpenModalFn(openModal);
@@ -86,6 +86,7 @@ on('dd-key-editor',    'click', () => { closeDropdowns(); openKeyEditor(); });
 on('dd-export-key',    'click', () => { closeDropdowns(); exportKeyXlsx(); });
 on('btn-correct',      'click', () => { closeDropdowns(); openCorrect(); });
 on('dd-omr',           'click', () => { closeDropdowns(); openOmr(); });
+on('dd-simulador',     'click', () => { closeDropdowns(); openSimulador(); });
 on('dd-ai-recognizer', 'click', () => { closeDropdowns(); openAiRecognizer(); });
 on('dd-export-xlsx',   'click', () => { closeDropdowns(); exportRespostes(); });
 on('dd-import-xlsx',  'click', () => { closeDropdowns(); document.getElementById('xlsx-import-file').click(); });

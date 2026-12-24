@@ -11,6 +11,7 @@
 //   resultat()    passa la lectura d'una pàgina a dades: nivell, codi, model i respostes.
 // ═══════════════════════════════════════════════════════════════════════
 import { C, aplica, mediana, redreca, aprenForma } from './lector.js';
+import { ENCERCLADA, esborrades, motius, repassa, senseCreus } from './marques.js';
 
 export const PREGUNTES = 30,
   OPCIONS = 5;
@@ -363,9 +364,11 @@ function dedueix(pagines, quart) {
           c = prop(D.c, x, y, 0.3 * C);
         posa(camp, c ? c.x : x, c ? c.y : y, h, c ? c.n : 0);
       }
+    // Al full no hi ha caselles més petites que les del número: si ho és, és una lletra, com la O d'«ESO» o de «MODEL»
+    const quadrats = K.filter((c) => c.r > 0.85 * h);
     // 4 · centenes: a l'esquerra, a les mateixes files. La de l'1 està marcada a gairebé tots els fulls i no es veu mai buida.
     const pas = D.xu - D.xd,
-      esq = K.filter(
+      esq = quadrats.filter(
         (c) =>
           c.x > D.xd - 1.6 * pas &&
           c.x < D.xd - 0.5 * pas &&
@@ -383,7 +386,7 @@ function dedueix(pagines, quart) {
     }
     // 5 · nivell: una columna amb més separació, a l'esquerra del número
     const N = agrupa(
-      K.filter(
+      quadrats.filter(
         (c) =>
           c.x < xc - 1.2 * C &&
           c.x > xc - 7 * pas &&
@@ -424,7 +427,7 @@ function dedueix(pagines, quart) {
     }
     // 6 · model: una fila entre la identificació i les preguntes
     const M = agrupa(
-        K.filter((c) => c.y > D.a + (D.k1 + 1) * D.p && c.y < y0 - 1.5 * C),
+        quadrats.filter((c) => c.y > D.a + (D.k1 + 1) * D.p && c.y < y0 - 1.5 * C),
         'y',
         0.3 * C,
       ).sort(
@@ -645,95 +648,12 @@ function camp(F, l, r) {
   if (!escrites.length) return { v: null, motiu: clar ? 'en blanc' : 'dubtós' };
   return { v: q.v >= 0 ? q.v : null, motiu: escrites.length > 1 ? 'més d’una marca' : 'dubtós' };
 }
-// La lectura oficial només compta les X. Busca un punt proper al centre d'on surtin quatre braços en diagonal:
-// d'un tic o d'una ratlla només en surten dos. Torna la part del braç més curt que té tinta (1 = X clara).
-const BRACOS = (() => {
-  const n = 80,
-    P = [];
-  for (let dy = -0.45; dy <= 0.46; dy += 0.15)
-    for (let dx = -0.45; dx <= 0.46; dx += 0.15)
-      P.push(
-        [0, 1, 2, 3].map((q) =>
-          [0, 1, 2, 3, 4, 5, 6].map((i) => {
-            const r = 0.24 + 0.085 * i,
-              c = new Set();
-            for (let t = -21; t <= 21; t += 6) {
-              const a = ((45 + 90 * q + t) * Math.PI) / 180;
-              c.add(
-                Math.floor(((dy + r * Math.sin(a) * 1.3 + 3.1) / 6.2) * n) * n +
-                  Math.floor(((dx + r * Math.cos(a) * 1.3 + 3.1) / 6.2) * n),
-              );
-            }
-            return [...c];
-          }),
-        ),
-      );
-  return P;
-})();
-export function creu(tinta, b, llindar = 60) {
-  const o = b * 6400;
-  let m = 0;
-  for (const P of BRACOS) {
-    let k = 1;
-    for (const g of P) {
-      let s = 0;
-      for (const c of g) if (c.some((i) => tinta[o + i] > llindar)) s++;
-      k = Math.min(k, s / g.length);
-      if (k <= m) break;
-    }
-    if (k > m) m = k;
-    if (m === 1) break;
-  }
-  return m;
-}
 /** Caselles d'identificació on no es veu cap marc ni res que el tapi. Més d'una vol dir que la zona no encaixa. */
 function senseMarc(F, l) {
   const id = identificacio(F);
   const ref = mediana(id.map((b) => l.marcs[b]));
   return id.filter((b) => l.marcs[b] < 0.3 * ref && tinta(l, b, true) < 0.45).length;
 }
-
-/** Un escaneig d'1 bit (cada punt és blanc o negre) es menja els bolígrafs fluixos: les marques surten picades o no
-    surten. Es coneix perquè a les que queden els falta tinta i perquè a caselles «buides» hi ha punts solts.
-    Torna quines files s'han de comparar amb el paper: si es veu que falten traços, totes, perquè on hi ha una marca
-    n'hi podia haver dues; i si no, les que tenen una marca molt més plena que les altres, que pot ser una casella
-    ennegrida amb forats. */
-function esborrades(l, files) {
-  const interior = (b) => {
-    let n = 0;
-    let s = 0;
-    for (let y = 31; y < 49; y++)
-      for (let x = 31; x < 49; x++) {
-        const t = l.tinta[b * N * N + y * N + x];
-        if (t > 60) {
-          n++;
-          s += t;
-        }
-      }
-    return { n, to: n ? s / n / 255 : 0 };
-  };
-  const marques = files.map(({ ini, v }) => (v >= 0 ? interior(ini + v) : null));
-  const M = marques.filter(Boolean);
-  const to = mediana(M.map((m) => m.to));
-  const plena = 1.6 * mediana(M.map((m) => m.n));
-  let picades = 0;
-  for (const { ini, n, v } of files)
-    for (let o = 0; o < n && v === -1; o++) {
-      const punts = interior(ini + o).n;
-      if (punts > 0 && punts <= 30) picades++;
-    }
-  const hiFalta =
-    !M.length ||
-    l.boli < 0.97 ||
-    to < 0.56 ||
-    picades > 2 ||
-    (to < 0.62 && (picades > 0 || files.filter((f) => f.motiu).length > 7));
-  return marques.map((m) => hiFalta || m?.n > plena);
-}
-
-/** Bits de motiu que s'afegeixen als de lector.c. */
-export const NO_ES_X = 64; // la marca triada no té forma de X
-export const ESBORRAT = 128; // en aquest escaneig s'han perdut traços, i potser també en aquesta fila
 
 /** Lectura d'una pàgina en dades. respostes: 'A'..'E', '_' en blanc, '?' no vàlida. */
 export function resultat(F, K, l) {
@@ -752,27 +672,20 @@ export function resultat(F, K, l) {
   };
   if (senseMarc(F, l) > 1) for (const k in dubtes) dubtes[k] ||= 'zona moguda';
 
-  // Un alumne que marca sempre amb tics es diu un sol cop; una marca estranya entre moltes X, a la seva fila
-  const llindar = 84 * (l.boli || 0.8);
-  const rares = new Set();
-  let marques = 0;
-  let poc = 0;
-  for (let r = 0; r < PREGUNTES; r++) {
-    const v = l.files[r].v;
-    if (v < 0) continue;
-    const b = F.files[r].ini + v;
-    const x = creu(l.tinta, b, llindar);
-    marques++;
-    if (x < 0.9) poc++;
-    if (x < 0.8 || (x < 0.9 && tinta(l, b, true) > 0.45)) rares.add(r);
-  }
-  const noCreus = poc >= 4 && poc > 0.4 * marques ? poc : 0;
-  const files = l.files
-    .slice(0, PREGUNTES)
-    .map((f, r) => ({ ...f, ini: F.files[r].ini, n: F.files[r].n }));
+  // Entre dues opcions hi ha sempre 10,4 mm. Fins al 2016 les caselles feien 3 mm, i ara 4: el mateix bolígraf les omple més
+  const mm = (10.4 * C) / (F.caselles[1].x - F.caselles[0].x);
+  const k = Math.max(1, 3.6 / mm);
+  const files = l.files.slice(0, PREGUNTES).map((f, r) => {
+    const fila = { ...f, ini: F.files[r].ini, n: F.files[r].n };
+    return { ...fila, ...repassa(l, fila, { recupera: false, k }) };
+  });
+  const noCreus = senseCreus(files);
   const perdudes = l.bit1 ? esborrades(l, files) : [];
+  const rodona = ({ ini, n }) => l.estats.slice(ini, ini + n).includes(ENCERCLADA);
   return {
     noCreus,
+    plenes: files.filter((f) => f.plena).length, // en blanc perquè només hi ha caselles plenes
+    rodones: files.filter(rodona).length, // amb alguna casella plena i encerclada
     nivell: c.nivell.v === null ? null : (K.nivells[c.nivell.v] ?? null),
     nivells: K.nivells,
     codi,
@@ -781,9 +694,6 @@ export function resultat(F, K, l) {
     dubtes,
     camps: c,
     respostes: files.map(({ v }) => (v === -1 ? '_' : v === -2 ? '?' : 'ABCDE'[v])),
-    motius: files.map(
-      ({ motiu }, r) =>
-        motiu | (rares.has(r) && !noCreus ? NO_ES_X : 0) | (perdudes[r] ? ESBORRAT : 0),
-    ),
+    motius: motius(files, noCreus, perdudes),
   };
 }

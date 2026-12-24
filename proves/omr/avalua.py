@@ -1,4 +1,4 @@
-"""Mesura el lector amb fulls simulats: què demana revisar i, sobretot, en què s'equivoca sense avisar.
+"""Mesura el lector amb fulls simulats: què demana revisar i en què s'equivoca sense avisar.
 
     python3 avalua.py                        repàs ràpid (uns 2 minuts)
     python3 avalua.py --tot                  la mesura sencera que hi ha a js/omr/README.md (un quart)
@@ -6,6 +6,9 @@
 
 Fulls: eso, bat, c2016 i barrejat (ESO i batxillerat al mateix document, amb dues pàgines estranyes).
 Modes: gris (escàner normal), dur (escàner dolent), bit (en blanc i negre pur) i foto.
+Columnes: «importants» són els dubtes que el lector consulta sempre, i «lleus», els que només ensenya si el professor vol.
+Un «error» és una resposta mal llegida que no és entre els importants. No es busca la perfecció: l'objectiu és preguntar al
+voltant d'un 1 % de respostes importants i un 1 % de lleus, amb menys de 5 errors per cada 10.000.
 Cal node, numpy, opencv-python i pillow.
 """
 
@@ -24,6 +27,7 @@ from simula import NIVELLS, grup, pagina
 
 AQUI = Path(__file__).parent
 RAM = "/dev/shm" if os.path.isdir("/dev/shm") else None
+LLEU = 512  # bit dels dubtes poc importants, com a js/omr/marques.js
 LLARG = 2340  # com a js/omr/pagines.js
 RAPID = [
     ("eso", "gris", 2, 25),
@@ -97,7 +101,7 @@ def mesura(cas):
     nom, mode, llavor, n = cas
     imatges, V = simula(nom, mode, llavor, n)
     o = llegeix(imatges)
-    c = dict.fromkeys("fulls perduts resp rev err id idrev iderr".split(), 0)
+    c = dict.fromkeys("fulls perduts resp rev lleu err id idrev iderr".split(), 0)
     mal = []
     if "error" in o:
         c["fulls"] = c["perduts"] = sum(v is not None for v in V)
@@ -115,10 +119,13 @@ def mesura(cas):
         bon = ["?_"[x + 2] if x < 0 else "ABCDE"[x] for x in v["resp"]]
         for q, (a, b, m) in enumerate(zip(p["respostes"], bon, p["motius"])):
             c["resp"] += 1
-            c["rev"] += m > 0
-            if a != b and not m:
+            important = m > 0 and not m & LLEU
+            c["rev"] += important
+            c["lleu"] += m & LLEU > 0
+            if a != b and not important:
                 c["err"] += 1
-                mal.append("%s, pregunta %d: hi diu %s i ha llegit %s" % (on, q + 1, b, a))
+                com = " (dubte lleu)" if m else ""
+                mal.append("%s, pregunta %d: hi diu %s i ha llegit %s%s" % (on, q + 1, b, a, com))
         bon = dict(
             nivell=None if v["nivell"] is None else v["nivells"][v["nivell"]],
             codi=None if v["codi"] is None else str(v["codi"]),
@@ -136,8 +143,18 @@ def mesura(cas):
 
 def main(casos):
     print(
-        "%-15s %6s %7s %9s %8s %7s %8s %8s"
-        % ("", "fulls", "perduts", "respostes", "a mirar", "errors", "id. mirar", "errors")
+        "%-19s %6s %7s %9s %10s %7s %7s %9s %7s"
+        % (
+            "",
+            "fulls",
+            "perduts",
+            "respostes",
+            "importants",
+            "lleus",
+            "errors",
+            "id. mirar",
+            "errors",
+        )
     )
     total, errors = {}, 0
     with mp.Pool() as P:
@@ -152,19 +169,20 @@ def main(casos):
                 for x in r[3]:
                     print("    " + x)
     fila("TOTAL", total)
-    return errors
+    return errors / max(1, total["resp"])
 
 
 def fila(nom, c):
     pc = lambda a, b: "%.2f %%" % (100 * a / max(1, b))
     print(
-        "%-22s %4d %7d %9d %8s %7d %8s %8d"
+        "%-21s %4d %7d %9d %10s %7s %7d %9s %7d"
         % (
             nom,
             c["fulls"],
             c["perduts"],
             c["resp"],
             pc(c["rev"], c["resp"]),
+            pc(c["lleu"], c["resp"]),
             c["err"],
             pc(c["idrev"], c["id"]),
             c["iderr"],
@@ -179,4 +197,4 @@ if __name__ == "__main__":
         casos = [(a[0], a[1], int(a[2]), int(a[3]), int(a[4]) if len(a) > 4 else 100)]
     else:
         casos = [(*c, 1000 * (i + 201)) for i, c in enumerate(TOT if a else RAPID)]
-    sys.exit(main(casos) > 0)
+    sys.exit(main(casos) > 5e-4)

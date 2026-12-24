@@ -16,14 +16,16 @@ A més, les respostes introduïdes es poden **exportar** a `respostes.xlsx` (o `
 **Com es fa.**
 
 1. *Llegir-les automàticament* a la finestra inicial, o *Accions → Lectura òptica dels fulls escanejats*. Un centenar de fulls són menys d'un minut.
-2. El programa ensenya un resum per nivells i pregunta només el que no veu clar: respostes amb més d'una marca, caselles anul·lades, marques molt fluixes o que no són una X, codis en blanc, repetits o que queden lluny dels altres, fulls que són els únics del seu nivell… Cada dubte surt ampliat al costat del full sencer, i es respon amb les mateixes tecles que l'entrada manual. Retorn accepta la lectura del programa.
+2. El programa ensenya un resum per nivells i pregunta només els **dubtes importants**, al voltant d'un 1 % de les respostes: més d'una marca, una casella que no se sap si és plena o té una creu, marques molt fluixes, codis en blanc, repetits o que queden lluny dels altres, fulls que són els únics del seu nivell… Els **menys importants**, un 1 % més, només els ensenya si se li demana; si no, val la seva lectura. Cada dubte surt ampliat al costat del full sencer, i es respon amb les mateixes tecles que l'entrada manual. Retorn accepta la lectura del programa.
 3. *Carregar 2ESO* passa aquell nivell al corrector, amb el visor sincronitzat amb el full de cada alumne. El corrector treballa amb un nivell cada cop: la lectura es conserva, i els altres nivells es carreguen després des del mateix menú. Les respostes dubtoses que no s'hagin revisat hi entren pendents (·).
 
 **Llista d'alumnes (opcional).** S'hi pot enganxar la llista del full de càlcul (codi, nom i cognoms; les altres columnes no es miren). Si hi ha més d'un nivell, amb el nom del nivell a sobre de cada llista. Posa els noms i avisa dels codis que no hi són i dels alumnes sense full.
 
-**Què es compta.** El mateix que diuen les instruccions oficials: es marca amb una X i, per corregir, s'ennegreix la casella i es fa una X a la bona. Dues X són una resposta no vàlida (?). Els tics i les ratlles es llegeixen, però s'avisa que la lectura oficial no els compta.
+**Què es compta.** El mateix que diuen les instruccions oficials: es marca amb una X i, per corregir, s'ennegreix la casella i es fa una X a la bona. Dues X són una resposta no vàlida (?). Els tics es llegeixen com una X; si un alumne marca sempre així, s'avisa un sol cop que la lectura oficial només compta les X. Una casella plena sense cap creu nova és una resposta en blanc, encara que estigui **encerclada**: a les proves de 4t això la recupera, però les instruccions del Cangur no en diuen res. El resum diu a quins fulls passa.
 
-**Fins on arriba.** S'ha mesurat amb fulls **simulats**, no amb fulls reals: 1.744 fulls i 52.320 respostes, i cap de mal llegida sense avisar. En escala de grisos demana que se'n mirin entre un 2 i un 4 %. El detall és a [`js/omr/README.md`](js/omr/README.md). Els primers cops, compara'n uns quants amb el paper. En els escanejos en blanc i negre pur es perden els traços fluixos: el programa els reconeix i, on es nota que en falten, demana que tot el full es compari amb el paper. Són bastants més dubtes que en escala de grisos.
+**Fins on arriba.** Amb 48 fulls **reals** (2n d'ESO, 2026) els va llegir tots, amb els 48 codis bé. De les 1.440 respostes en pregunta 3 i n'ofereix 4 més, i un professor que les va mirar a cegues va coincidir amb totes les 44 que se'n van triar a l'atzar. Amb fulls **simulats**, 1.744 en total, també mal escanejats i fotografiats, els llegeix tots, i de 52.320 respostes no n'equivoca cap sense avisar; amb un escàner normal en consulta un 2 %. No pretén no equivocar-se mai: preguntar menys i equivocar-se menys estiren cap a bandes contràries. El detall és a [`js/omr/README.md`](js/omr/README.md). Els primers cops, compara'n uns quants amb el paper. En els escanejos en blanc i negre pur es perden els traços fluixos: el programa els reconeix i, on es nota que en falten, demana que tot el full es compari amb el paper. Són bastants més dubtes que en escala de grisos.
+
+**Simulador.** *Accions → 🧪 Simulador (fulls inventats)*, o el botó que hi ha a la finestra de la lectura. Dibuixa 5, 10 o 25 fulls inventats amb els llocs dubtosos que es triïn (dues creus, creu fluixa, casella encerclada, codi repetit, full mig tapat…), els llegeix com si s'haguessin escanejat i diu quins ha consultat. Serveix per veure com es revisa un dubte sense tenir cap full.
 
 ## Estructura
 
@@ -38,7 +40,7 @@ cangur/
 │   ├── layout.css          (header, grid, panes)
 │   ├── components.css      (buttons, modals, cells, ...)
 │   └── omr.css             (lectura òptica)
-├── proves/omr/             ← simulador de fulls i proves del lector òptic (no el fa servir el web)
+├── proves/omr/             ← proves del lector òptic amb fulls simulats (no les fa servir el web)
 └── js/                     ← 18 mòduls ES (entry point: init.js)
     ├── config.js           ← constants (Q=30, COL_RULES, DEFAULT_KEYS, ...)
     ├── state.js            ← single source of truth de l'estat mutable
@@ -57,7 +59,7 @@ cangur/
     ├── ui.js               ← toast, dropdowns, ESC, beforeunload
     ├── ai-recognizer.js    ← reconeixement automàtic via Claude/Gemini
     ├── omr-ui.js           ← lectura òptica: finestra, revisió de dubtes i càrrega per nivells
-    ├── omr/                ← motor de la lectura òptica (C → WebAssembly + mòduls ES; vegeu-ne el README)
+    ├── omr/                ← motor de la lectura òptica (C → WebAssembly + mòduls ES) i el seu simulador; vegeu-ne el README
     └── init.js             ← bootstrap — wire DOM + esdeveniments
 ```
 
@@ -112,11 +114,11 @@ reconeixement.
 ## Proves
 
 ```bash
-node --test proves/omr/logica.test.mjs       # llista d'alumnes i revisió de dubtes (un segon)
+node --test proves/omr/logica.test.mjs       # llista d'alumnes, revisió de dubtes, forma de les marques i simulador (un segon)
 cd proves/omr && python3 avalua.py           # el lector amb fulls simulats (uns 2 minuts)
 ```
 
-La segona demana `numpy`, `opencv-python` i `pillow` (`pip install numpy opencv-python pillow`) i la lletra Liberation Sans (`sudo apt install fonts-liberation`). La columna *errors* ha de ser 0: són respostes mal llegides sense avisar. La resta de l'aplicació es comprova obrint-la al navegador.
+La segona demana `numpy`, `opencv-python` i `pillow` (`pip install numpy opencv-python pillow`) i la lletra Liberation Sans (`sudo apt install fonts-liberation`). La columna *importants* ha d'estar a prop de l'1 % en escala de grisos, i *errors* (respostes mal llegides que no es consulten), per sota de 5 per cada 10.000. La resta de l'aplicació es comprova obrint-la al navegador.
 
 <!-- atribucio-centre:inici -->
 

@@ -3,18 +3,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resultat } from '../../js/omr/cangur.js';
-import { llegeixLlista, nivellDe } from '../../js/omr/llista.js';
-import { LLEU, coberta, forma as formaDe, repassa, taca } from '../../js/omr/marques.js';
-import { atzar, compara, contesta, reparteix } from '../../js/omr/paper.js';
+import { llegeixLlista, nivellDe } from '../../js/llista.js';
+import { coberta, forma as formaDe, repassa, taca } from '../../comu/omr/marques.js';
+import { LLEU } from '../../comu/omr/motius.js';
+import { atzar, compara, contesta, reparteix } from '../../comu/omr/paper.js';
 import { miraMostra } from '../../js/omr/sessio.js';
 import {
+  alumnesDe,
   context,
   creaFull,
   dubtes,
   dubtesLleus,
   grups,
   nomDe,
-  perCarregar,
   problemes,
   textMotiu,
 } from '../../js/omr/revisio.js';
@@ -105,7 +106,7 @@ test('avisa dels codis que no són a la llista i dels alumnes sense full', () =>
 
 test('avisa del full que és l’únic del seu nivell', () => {
   const F = [...classe(12), full(13, '4ESO', '113')];
-  assert.match(textos(F[12], context(F))[0], /únic full de 4ESO/);
+  assert.match(textos(F[12], context(F))[0], /únic full de 4t ESO/);
 });
 
 test('el que falta o es dubta es demana, i el que confirma una persona ja no', () => {
@@ -122,16 +123,23 @@ test('el que falta o es dubta es demana, i el que confirma una persona ja no', (
   assert.deepEqual(problemes(f, context([f])), []);
 });
 
-test('les respostes que ningú no ha confirmat es carreguen pendents', () => {
+test('les respostes que ningú no ha confirmat passen a la graella amb el que s’ha llegit i marcades', () => {
   const motius = Array(30).fill(0);
   motius[3] = 4;
   motius[7] = 2;
   const F = [full(5, '2ESO', '101', 'B', { motius, respostes: Array(30).fill('_') })];
   F[0].vist.add(7);
   const ctx = context(F);
-  const d = perCarregar(grups(F, ctx)[0], ctx);
-  assert.deepEqual([d.map['101'][3], d.map['101'][7], d.pendents], [null, '_', 1]);
-  assert.deepEqual([d.order, d.models['101'], d.pages['101']], [['101'], 'B', 5]);
+  const [a, ...altres] = alumnesDe(grups(F, ctx)[0], ctx);
+  assert.deepEqual([a.respostes[3], a.motius[3], a.motius[7]], ['_', 4, 0]);
+  assert.deepEqual([a.codi, a.model, a.full, altres], ['101', 'B', 5, []]);
+});
+
+test('un full que encara no se sap de qui és no passa a la graella', () => {
+  const F = [...classe(9), full(10, '2ESO', '103'), full(11, '2ESO', null)];
+  const ctx = context(F);
+  const codis = alumnesDe(grups(F, ctx)[0], ctx).map((a) => a.codi);
+  assert.deepEqual(codis, ['101', '102', '104', '105', '106', '107', '108', '109']);
 });
 
 test('les pàgines perdudes surten a la revisió; les blanques i les descartades, no', () => {
@@ -174,7 +182,8 @@ test('la mostra d’un escaneig a doble cara no són només dorsos', async () =>
   }
 });
 
-test('un full que ha perdut traços és un sol dubte, i no es carrega fins que algú el compara', () => {
+test('un full que ha perdut traços és un sol dubte, i fins que algú el compara queda tot marcat', () => {
+  const marcades = (g, ctx) => alumnesDe(g, ctx)[0].motius.filter(Boolean).length;
   const f = full(1, '2ESO', '101', 'A', { motius: Array(30).fill(128) });
   const ctx = context([f]);
   assert.deepEqual(
@@ -182,12 +191,12 @@ test('un full que ha perdut traços és un sol dubte, i no es carrega fins que a
     ['paper'],
   );
   const g = { nivell: '2ESO', fulls: [f] };
-  assert.equal(perCarregar(g, ctx).pendents, 30);
+  assert.equal(marcades(g, ctx), 30);
   f.vist.add('paper');
   assert.equal(dubtes([f], ctx).length, 30); // pregunta per pregunta
   for (let q = 0; q < 30; q++) f.vist.add(q);
   assert.equal(dubtes([f], ctx).length, 0);
-  assert.equal(perCarregar(g, ctx).pendents, 0);
+  assert.equal(marcades(g, ctx), 0);
 });
 
 // ─── La forma de les marques i el simulador ──────────────────────────
@@ -336,7 +345,7 @@ test('els dubtes lleus no es demanen ni queden marcats, i es poden mirar a part'
   const deResposta = (D) => D.filter((d) => d.tipus === 'resposta').map((d) => d.q);
   assert.deepEqual(deResposta(dubtes([f], ctx)), [1]);
   assert.deepEqual(deResposta(dubtesLleus([f])), [2, 3]);
-  assert.equal(perCarregar(grups([f], ctx)[0], ctx).pendents, 1);
+  assert.deepEqual(alumnesDe(grups([f], ctx)[0], ctx)[0].motius.filter(Boolean), [4]);
   f.vist.add(2);
   assert.deepEqual(deResposta(dubtesLleus([f])), [3]);
   assert.equal(textMotiu(64 | LLEU), 'Només s’hi veu una ratlla, no una creu.');

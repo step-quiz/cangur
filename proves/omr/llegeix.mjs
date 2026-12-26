@@ -1,5 +1,5 @@
 // node llegeix.mjs carpeta n [mostra] → JSON amb la lectura de les pàgines 0.pgm … (n-1).pgm
-// Fa el mateix que js/omr-ui.js: una mostra, l'aprenentatge, totes les pàgines i, si cal, la segona ronda.
+// Fa el mateix que comu/omr/lectura.js: una mostra, l'aprenentatge, totes les pàgines i, si cal, la segona ronda.
 // Amb FEATS=1 hi afegeix les 12 mesures de cada casella, per entrenar el classificador (entrena.py).
 import fs from 'node:fs';
 import { Sessio, miraMostra, mostra } from '../../js/omr/sessio.js';

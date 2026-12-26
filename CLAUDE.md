@@ -30,13 +30,20 @@ repositori, si n'hi ha més avall, manen sobre aquestes quan diuen una altra cos
 
 ## Aquest repositori
 
-**Corrector Cangur.** Llegeix primer:
+**Corrector Cangur.** Read first (docs are in English and written for Claude):
 
-- [`README.md`](README.md)
-- [`js/omr/README.md`](js/omr/README.md), si has de tocar la lectura òptica dels fulls (en anglès).
+- [`README.md`](README.md): what the app does, map of `js/`, data formats, how to run and test it.
+- [`comu/README.md`](comu/README.md): the core made to be shared with `step-quiz/comp4eso`, and what to do after changing it.
+- [`js/omr/README.md`](js/omr/README.md), only to touch the optical reading of the sheets.
 
-Proves automàtiques, només de la lectura òptica: `node --test proves/omr/logica.test.mjs` i
-`cd proves/omr && python3 avalua.py`. La resta, comprova-la obrint les pàgines al navegador.
+Tests to run before delivering anything:
 
-Si toques `js/omr/lector.c` o `js/omr/pesos.h`, cal tornar a generar `js/omr/lector.wasm`
-(`sh js/omr/build.sh`) i incloure'l al mateix commit: el web no té cap pas de compilació.
+```bash
+node --test "comu/proves/*.test.mjs" "proves/unitat/*.test.mjs" proves/omr/logica.test.mjs
+node --test "proves/pantalla/*.test.mjs"      # needs Playwright: see README.md
+cd proves/omr && python3 avalua.py            # only if js/omr or comu/omr changed
+```
+
+- After changing anything in `comu/`: `node comu/eines/empremta.mjs --fes`, and deliver the same `comu/` for every repository that has it.
+- After changing `js/omr/lector.c` or `js/omr/pesos.h`: `sh js/omr/build.sh`, and put `js/omr/lector.wasm` in the same commit. The site has no build step.
+- Decisions of the owner that must not be undone: no AI recognition, no CSV, fixed keys, two crosses count as an error, a work file per group with a copy of the key.

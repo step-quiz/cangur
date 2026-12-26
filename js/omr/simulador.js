@@ -4,7 +4,7 @@
 // Fa fitxers JPG com els d'un escàner i diu què hi ha posat. El lector els
 // llegeix igual que els de debò: no sap que són simulats.
 // ═══════════════════════════════════════════════════════════════════════
-import { Paper, atzar, contesta, reparteix } from './paper.js';
+import { Paper, atzar, contesta, reparteix } from '../../comu/omr/paper.js';
 
 /** Situacions que poden fer dubtar. exemple: com es diu a la llista de comprovació. */
 export const MENES = [
@@ -50,7 +50,8 @@ export const MENES = [
 const CLARES = ['corregida', 'corregida', 'tic'];
 
 const Q = 30;
-const NIVELLS = ['1 ESO', '2 ESO', '3 ESO', '4 ESO'];
+const NIVELLS = ['1ESO', '2ESO', '3ESO', '4ESO'];
+const EN_BLANC = 0.05; // part de les preguntes que no contesta ningú
 
 function dibuixa(p, codi) {
   const negre = { fons: '#1c1c1c' };
@@ -74,7 +75,7 @@ function dibuixa(p, codi) {
   p.text(140, 44.5, 'NIVELL', 3.3, { negreta: true, alinea: 'center' });
   p.text(178, 44.5, 'NÚMERO', 3.3, { negreta: true, alinea: 'center' });
   NIVELLS.forEach((s, i) => {
-    p.text(139.4, 50.3 + 7.57 * i, s, 2.7, { alinea: 'right' });
+    p.text(139.4, 50.3 + 7.57 * i, s.replace('ESO', ' ESO'), 2.7, { alinea: 'right' });
     p.casella(`nivell|${i}`, 142, 50.3 + 7.57 * i, 3);
   });
   const xifra = (camp, x, i, o) => {
@@ -116,9 +117,10 @@ function dibuixa(p, codi) {
 }
 
 /** Fa n fulls d'un mateix nivell, amb codis seguits a partir del 101. menes: ids de MENES; quants: de cada mena.
-    progres(k) s'espera abans de cada full. Torna { fitxers, veritat: [{ nom, respostes, dubtes: [{ lloc, q, mena }] }] };
-    una resposta null vol dir que ni una persona ho podria dir. */
-export async function fesFulls({ n, menes, quants, correccions, llavor, progres }) {
+    Si no es diu el nivell («3ESO»), és a l'atzar; amb la mateixa llavor surten els mateixos fulls.
+    progres(k) s'espera abans de cada full. Torna { fitxers, clau, veritat: [{ nom, respostes, dubtes: [{ lloc, q, mena }] }] }.
+    La clau també és inventada, i cada alumne n'encerta més o menys; una resposta null vol dir que ni una persona ho podria dir. */
+export async function fesFulls({ n, menes, quants, correccions, nivell = null, llavor, progres }) {
   const r = atzar(llavor);
   const plans = reparteix(
     r,
@@ -127,7 +129,9 @@ export async function fesFulls({ n, menes, quants, correccions, llavor, progres 
     MENES.filter((m) => menes.includes(m.id)),
     quants,
   );
-  const nivell = r.sencer(NIVELLS.length);
+  const aLAtzar = r.sencer(NIVELLS.length);
+  const elNivell = nivell ? NIVELLS.indexOf(nivell) : aLAtzar;
+  const models = [0, 1].map(() => Array.from({ length: Q }, () => r.sencer(5)));
   // El codi repetit és el d'un full que no té cap altre problema, perquè el dubte sigui de debò
   const net = plans.findIndex((pla) => !pla.pagina && !pla.id);
   const fitxers = [];
@@ -140,17 +144,20 @@ export async function fesFulls({ n, menes, quants, correccions, llavor, progres 
     dibuixa(p, codi);
     const dubtes = [];
     if (pla.id) dubtes.push({ lloc: 'id', mena: pla.id });
-    if (pla.id !== 'nivell') p.marca(`nivell|${nivell}`);
+    if (pla.id !== 'nivell') p.marca(`nivell|${elNivell}`);
     p.marca(`model|${i % 2}`);
     if (pla.id === 'model') p.marca(`model|${1 - (i % 2)}`);
     p.marca(`centenes|${Math.floor(codi / 100)}`);
     p.marca(`desenes|${Math.floor(codi / 10) % 10}`);
     p.marca(`unitats|${codi % 10}`);
     const clares = new Map(correccions ? CLARES.map((mena) => [r.sencer(Q), mena]) : []);
+    const encerta = r.entre(0.3, 0.9);
     const respostes = Array.from({ length: Q }, (_, q) => {
-      const mena = pla.respostes.get(q);
-      if (mena) dubtes.push({ lloc: 'resposta', q, mena });
-      return contesta(p, q, 5, r.sencer(5), mena || clares.get(q) || 'x');
+      const mena = pla.respostes.get(q) || clares.get(q);
+      if (pla.respostes.has(q)) dubtes.push({ lloc: 'resposta', q, mena });
+      if (!mena && r() < EN_BLANC) return '_';
+      const tria = r() < encerta ? models[i % 2][q] : r.sencer(5);
+      return contesta(p, q, 5, tria, mena || 'x');
     });
     if (pla.pagina) {
       p.tapa();
@@ -159,5 +166,6 @@ export async function fesFulls({ n, menes, quants, correccions, llavor, progres 
     fitxers.push(await p.escaneja(nom));
     veritat.push({ nom, respostes, dubtes });
   }
-  return { fitxers, veritat };
+  const [A, B] = models.map((m) => m.map((i) => 'ABCDE'[i]));
+  return { fitxers, veritat, clau: { [NIVELLS[elNivell]]: { A, B } } };
 }

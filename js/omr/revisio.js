@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════════════════
 // js/omr/revisio.js — Què cal que miri una persona, i com queda cada full.
 //
-// Lògica sense DOM: la fan servir js/omr-ui.js i les proves.
+// Lògica sense DOM: la fan servir js/lectura.js i les proves.
 //
 // Un «full» és el registre d'una pàgina del document:
 //   estat       'llegit'     el lector l'ha llegit
@@ -15,10 +15,8 @@
 //   vist        'id', 'paper' i els índexs de pregunta que ja ha confirmat una persona
 // ═══════════════════════════════════════════════════════════════════════
 
-import { Q, LEVELS } from '../config.js';
-
-const ESBORRAT = 128; // com a marques.js
-const LLEU = 512;
+import { ESBORRAT, LLEU } from '../../comu/omr/motius.js';
+import { NIVELLS, Q, nomNivell } from '../prova.js';
 
 /** Bits de «motiu», de més a menys important, amb el text que s'ensenya. */
 const MOTIUS = [
@@ -135,19 +133,18 @@ export function problemes(f, ctx) {
   if (altres.length)
     hi(
       'codi',
-      `El codi ${f.codi} de ${f.nivell} també surt a ${altres.map((g) => g.nom).join(', ')}.`,
+      `El codi ${f.codi} de ${nomNivell(f.nivell)} també surt a ${altres.map((g) => g.nom).join(', ')}.`,
       true,
     );
   if (confirmat) return P;
   if (ctx.solitaris.has(f.nivell)) {
     const n = ctx.perNivell.get(f.nivell).length;
-    hi(
-      'nivell',
-      n === 1 ? `És l’únic full de ${f.nivell}.` : `Només hi ha ${n} fulls de ${f.nivell}.`,
-    );
+    const nom = nomNivell(f.nivell);
+    hi('nivell', n === 1 ? `És l’únic full de ${nom}.` : `Només hi ha ${n} fulls de ${nom}.`);
   }
   const L = inscrits(ctx.llista, f.nivell, ctx.perNivell.size);
-  if (L && !L.has(f.codi)) hi('codi', `El codi ${f.codi} no és a la llista de ${f.nivell}.`);
+  if (L && !L.has(f.codi))
+    hi('codi', `El codi ${f.codi} no és a la llista de ${nomNivell(f.nivell)}.`);
   else if (ctx.lluny.has(f))
     hi('codi', `El codi ${f.codi} queda lluny dels altres, que van ${ctx.lluny.get(f)}.`);
   return P;
@@ -181,7 +178,7 @@ export function dubtesLleus(fulls) {
 /** Un resum per nivell, en l'ordre de sempre; els fulls sense nivell, al final. */
 export function grups(fulls, ctx) {
   const actius = fulls.filter(compta);
-  return [...LEVELS, null].flatMap((nivell) => {
+  return [...NIVELLS, null].flatMap((nivell) => {
     const g = actius.filter((f) => f.nivell === nivell);
     if (!g.length) return [];
     const codis = [...new Set(g.map((f) => f.codi).filter(Boolean))].sort();
@@ -213,17 +210,16 @@ function serieSeguida(codis) {
   return out;
 }
 
-/** Les dades d'un nivell tal com les vol js/state.js. Els dubtes importants que ningú no ha confirmat hi van pendents (null). */
-export function perCarregar(g, ctx) {
-  const d = { order: [], map: {}, models: {}, names: {}, pages: {}, pendents: 0 };
-  for (const f of g.fulls) {
-    const r = f.respostes.map((v, q) => (pendent(f, q) ? null : v));
-    d.order.push(f.codi);
-    d.map[f.codi] = r;
-    d.models[f.codi] = f.model;
-    d.names[f.codi] = nomDe(ctx, f.nivell, f.codi);
-    d.pages[f.codi] = f.pag;
-    d.pendents += r.filter((v) => v === null).length;
-  }
-  return d;
-}
+/** Els fulls d'un nivell que ja se sap de qui són, com els vol nouAlumne() de comu/feina.js. Una resposta que es dubta i
+    que ningú no ha mirat hi va amb el que se n'ha llegit i el motiu, i a la graella surt marcada. */
+export const alumnesDe = (g, ctx) =>
+  g.fulls
+    .filter((f) => !problemes(f, ctx).length)
+    .map((f) => ({
+      codi: f.codi,
+      nom: nomDe(ctx, f.nivell, f.codi),
+      model: f.model,
+      respostes: [...f.respostes],
+      motius: f.motius.map((m, q) => (pendent(f, q) ? m : 0)),
+      full: f.pag,
+    }));

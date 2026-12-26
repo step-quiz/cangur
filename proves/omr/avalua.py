@@ -27,8 +27,8 @@ from simula import NIVELLS, grup, pagina
 
 AQUI = Path(__file__).parent
 RAM = "/dev/shm" if os.path.isdir("/dev/shm") else None
-LLEU = 512  # bit dels dubtes poc importants, com a js/omr/marques.js
-LLARG = 2340  # com a js/omr/pagines.js
+LLEU = 512  # bit dels dubtes poc importants, com a comu/omr/motius.js
+LLARG = 2340  # com a comu/omr/pagines.js
 RAPID = [
     ("eso", "gris", 2, 25),
     ("bat", "gris", 1, 25),

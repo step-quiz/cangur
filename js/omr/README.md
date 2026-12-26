@@ -16,13 +16,24 @@ scanned pages themselves**, because the official layout changes slightly from ye
 | `lector.js` | geometry: grid orientation, Hough + homography page fitting, form deduction; `class Lector` = JS bridge to one wasm instance | no |
 | `cangur.js` | Cangur specifics: 30 questions × 5 options, identification block, ESO/BAT separation, `resultat()` | no |
 | `sessio.js` | whole reading process (`class Sessio`); shared by the web worker and by `proves/omr` | no |
-| `worker.js` / `client.js` | message protocol around `Sessio`; `client.js` falls back to the main thread if module workers are unavailable | no |
-| `pagines.js` | several PDF/JPG/PNG files as one pdf.js-like document `{numPages, nom, nomPagina(n), getPage(n)}`; also used by `js/pdf-viewer.js` | canvas |
-| `llista.js` | pasted class list → `Map(level → Map(code → name))` | no |
-| `revisio.js` | sheet records, identification problems, review queue, per-level groups, data for `js/state.js` | no |
-| `marques.js` | what the marks of a row mean and which rows are doubtful: see *What is asked*. Identical in `step-quiz/comp4eso` and `step-quiz/cangur` | no |
-| `simulador.js`, `paper.js` | invented sheets with the doubtful places the teacher chooses: see *Simulator* | canvas |
-| `../omr-ui.js`, `../../styles/omr.css` | overlay `#omr-overlay`: tria (or simula) → llegint → resum → revisa | yes |
+| `worker.js` | message protocol around `Sessio` | no |
+| `revisio.js` | sheet records, identification problems, review queue, per-level groups, students for the grid (`alumnesDe()`) | no |
+| `simulador.js` | invented sheets with the doubtful places the teacher chooses: see *Simulator* | canvas |
+
+Shared with `step-quiz/comp4eso`, in `comu/omr/` (see `comu/README.md` before touching them):
+
+| File | Role | DOM |
+| --- | --- | --- |
+| `motius.js` | the doubt bits | no |
+| `marques.js` | what the marks of a row mean and which rows are doubtful: see *What is asked* | no |
+| `client.js` | page side of `worker.js`; falls back to the main thread if module workers are unavailable | no |
+| `pagines.js` | several PDF/JPG/PNG files as one pdf.js-like document `{numPages, nom, fitxers, nomPagina(n), getPage(n)}`; also used by the viewer | canvas |
+| `lectura.js` | the whole reading of a document: sample, learning, every page, second round. Used by `js/lectura.js` | canvas |
+| `zones.js`, `retalls.js` | where a row is on a rectified sheet; crops and full page for the review | canvas |
+| `paper.js` | pens, marks and scanner of the simulator | canvas |
+
+The window is `js/lectura.js` (steps `llegint`, `resum`, `revisio`, `simula`), with `comu/pantalla/revisio.js` for the
+one-by-one review and `js/identifica.js` for the sheets whose level, code or model is doubtful.
 
 ## Process (`Sessio`)
 
@@ -36,7 +47,7 @@ scanned pages themselves**, because the official layout changes slightly from ye
 4. Pages flagged `altra: true` (level/model boxes missing or left over) or unreadable: the caller looks at them again with `mira()`
    and calls `aprenMes()`; if a new form appears, those pages are re-read. This covers "3 BAT sheets at the end of 300 ESO sheets".
 
-`proves/omr/llegeix.mjs` and `llegeixPagines()` in `js/omr-ui.js` implement the same loop. Keep them in step.
+`proves/omr/llegeix.mjs` and `llegeixDocument()` in `comu/omr/lectura.js` implement the same loop. Keep them in step.
 
 ## What happens to one page
 
@@ -66,7 +77,7 @@ Units: form units, box side `C` = 10.84. Official question boxes are 4.03 mm, so
   forma,            // index into descriu(): { W, H, falta, caselles: [[x, y, halfSide]], files: [{ ini, n, camp }] }
   nivell, codi, model,                         // '2ESO', '117', 'A' … or null
   dubtes: { nivell, codi, model },             // null, or why a person must look (keys of PER_QUE in revisio.js)
-  respostes: ['A'…'E' | '_' | '?'] × 30,       // '_' blank, '?' invalid: same alphabet as js/state.js
+  respostes: ['A'…'E' | '_' | '?'] × 30,       // '_' blank, '?' not valid: BLANC and NO_VALIDA in comu/feina.js
   motius: [bitmask] × 30,                      // 0 = certain
   noCreus, plenes, rodones, bit1, altra,       // sheet-level warnings
   im: { w, h, d },                             // rectified greyscale page, 1190 px wide = 2 px per unit
@@ -74,17 +85,18 @@ Units: form units, box side `C` = 10.84. Official question boxes are 4.03 mm, so
 }
 ```
 
-`motius` bits: 1 P < 0.99 · 2 cancelled box and no new mark · 4 more than one mark · 8 much fainter than the student's other marks ·
+`motius` bits (`comu/omr/motius.js`): 1 P < 0.99 · 2 cancelled box and no new mark · 4 more than one mark · 8 much fainter than the student's other marks ·
 16 ink in a box counted as empty · 32 ambiguous box, over-thick X, badly filled or half filled box · 64 the chosen mark is a single stroke or comes from outside ·
 128 pure black-and-white scan that lost strokes (or a mark much fuller than the others in such a scan): compare with the paper ·
 512 minor doubt. Bits 1–32 come from `lector.c`; `marques.js` clears some of them and adds the others.
 
 Rules implemented (official instructions, scm.iec.cat 2026 and cangur.org 2023): mark with an X; to correct, blacken the box and
-X another one; two X = incorrect. They say nothing about circling a filled box, the way to recover it in the 4t d'ESO
+X another one. Two X are read as `'?'`, not valid, and score like a wrong answer (`js/puntuacio.js`): the instructions do not mention
+the case and the teacher decided it in December 2026. They also say nothing about circling a filled box, the way to recover it in the 4t d'ESO
 tests, and pupils do it: it does not count, and the summary says whose sheets they are. A tick is read as an X; a student who uses ticks or strokes in more
 than 40 % of the marks is reported once (`noCreus`).
 
-## What is asked (`marques.js`)
+## What is asked (`comu/omr/marques.js`)
 
 **The target**, set by the teacher who owns the site (December 2026): ask about **1 % of the answers, the important doubts**, always; offer **1 % more, the
 minor ones**, only if the teacher wants to see them; ask nothing else. False alarms and misses are two ends of the same rope: do not chase zero errors
@@ -112,19 +124,22 @@ These limits are for boxes of 4 mm. In the 2016 sheet they are 3 mm, and the sam
 the size and `repassa()` multiplies the limits by `k`. Without it, that sheet asked 12.8 % and lost two crosses in 3,000 as filled boxes.
 
 Bit 512 (`LLEU`) marks a minor doubt. If nobody looks at it, the reading stands and nothing is flagged in the grid (`dubtesLleus()` in `revisio.js`).
+An important doubt that nobody has looked at reaches the grid with the value that was read, its bits in `motius` and an amber cell (`alumnesDe()`).
 The limits come from 1,819 marks on real sheets and from a teacher who judged, without seeing the reading, 80 doubts and 65 random sure readings, and scored
 each doubt from 1 (none for a person) to 5: 62 ones, 15 twos, 2 threes, 1 four. So nearly everything the first version asked was needless.
 
-## Simulator (`paper.js`, `simulador.js`)
+## Simulator (`comu/omr/paper.js`, `simulador.js`)
 
-Accions → «🧪 Simulador (fulls inventats)», or the button in the first step of the reading dialog. It lets the teacher see how the reader asks: it
+«Provar-ho amb fulls inventats», on the start screen and in the help. It lets the teacher see how the reader asks and how the rest of the app
+works (it also invents an answer key, and each pupil gets 30–90 % right): it
 draws ESO sheets of one level, codes from 101 on, with the kinds of doubtful place that are ticked, turns them into JPG files (tilt, noise, grey
 paper) and hands them to the same `llegeix()` as real files. The reader does not know that they are simulated. The
 summary then lists every planted place and what became of it (`compara()`): asked, left as a minor doubt, read well without asking, or missed.
 
-- `paper.js` (identical in `step-quiz/comp4eso` and `step-quiz/cangur`: change both): seeded random numbers, a canvas in millimetres, the marks
+- `paper.js`: seeded random numbers, a canvas in millimetres, the marks
   (`Paper.marca`), the scanner, `reparteix()` (which sheet gets what), `contesta()` (what the pupil does in one row, and the true answer).
-- `simulador.js`: the drawing of the sheet and `MENES`, the list shown in the dialog. A new kind = one entry in `MENES` + its branch in `contesta()`.
+- `simulador.js`: the drawing of the sheet and `MENES`, the list shown in the window. `fesFulls({ n, llavor, nivell, menes })` with a seed always
+  draws the same sheets: `proves/pantalla/` relies on it. A new kind = one entry in `MENES` + its branch in `contesta()`.
   `CLARES` are the things that must *not* raise a doubt: corrections done as the instructions say, and ticks.
 - It is not an accuracy test: 25 sheets are nothing. That is `proves/omr/avalua.py`, whose pupils and scanners are much more varied.
 

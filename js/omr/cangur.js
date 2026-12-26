@@ -10,8 +10,15 @@
 //   aprenCangur() dedueix el full sencer, preguntes i identificació;
 //   resultat()    passa la lectura d'una pàgina a dades: nivell, codi, model i respostes.
 // ═══════════════════════════════════════════════════════════════════════
-import { C, aplica, mediana, redreca, aprenForma } from './lector.js';
-import { ENCERCLADA, esborrades, motius, repassa, senseCreus } from './marques.js';
+import {
+  ENCERCLADA,
+  esborrades,
+  mediana,
+  motius,
+  repassa,
+  senseCreus,
+} from '../../comu/omr/marques.js';
+import { C, aplica, redreca, aprenForma } from './lector.js';
 
 export const PREGUNTES = 30,
   OPCIONS = 5;

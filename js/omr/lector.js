@@ -7,17 +7,15 @@
 //                 de respostes: caselles, files i columnes;
 //   Lector        encaixa cada pàgina amb la forma, la llegeix i decideix.
 //
-// Mateix codi al navegador i a Node. Cap dependència.
+// Mateix codi al navegador i a Node.
 // Unitats de la forma: el costat d'una casella fa C = 10,84.
 // ═══════════════════════════════════════════════════════════════════════
+
+import { mediana } from '../../comu/omr/marques.js';
 
 export const C = 10.84;
 const MOSTRA_X = 96,
   MOSTRA_Y = 132;
-export const mediana = (a) => {
-  const b = Float64Array.from(a).sort();
-  return b.length ? b[b.length >> 1] : 0;
-};
 
 // ─── Àlgebra mínima ───────────────────────────────────────────────────
 function resol(A, b) {

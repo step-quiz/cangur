@@ -9,7 +9,7 @@
 //   mes                       segona ronda, amb pàgines d'un full que no era a la mostra
 //   llegeix { i, d, w, h }    llegeix la pàgina i (sense d si era de la mostra)
 //
-// Si el navegador no sap fer workers amb mòduls, client.js importa aquest
+// Si el navegador no sap fer workers amb mòduls, comu/omr/client.js importa aquest
 // fitxer i crida aten() des de la mateixa pàgina.
 // ═══════════════════════════════════════════════════════════════════════
 
